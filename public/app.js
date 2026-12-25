@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const VERSION = "v1.3.1";
+  const VERSION = "v1.3.2";
   const TC = window.TileCipher;
   const $ = (id) => document.getElementById(id);
   $("ver").textContent = VERSION;
@@ -37,7 +37,7 @@
   const canvas = document.createElement("canvas");
   canvas.width = TC.W; canvas.height = TC.H;
   const ctx = canvas.getContext("2d");
-  let currentIdx = null;
+  let currentIdx = null, makeNo = 0;
   let currentFile = null;   // 共有ボタンを押した瞬間に渡せるよう、先に作っておく
 
   function fileName() {
@@ -60,12 +60,21 @@
     $("meter").classList.toggle("over", over);
     $("share").disabled = over || n === 0;
     store.set("msg", text);
-    if (over || n === 0) { currentFile = null; return; }
+    // 作れないときは、前の画像で試せたり保存できたりしないように、前の画像を忘れて薄く見せる
+    const ng = over || n === 0;
+    $("try-current").disabled = ng;
+    $("code-img").style.opacity = ng ? ".25" : "";
+    if (ng) {
+      currentFile = null; currentIdx = null; makeNo++;
+      if (over) $("cap-hint").textContent += " 今の文字は長すぎるので、画像を作れません。";
+      return;
+    }
     currentIdx = TC.encode(text, $("key-make").value, style);
     ctx.putImageData(new ImageData(TC.toRGBA(currentIdx), TC.W, TC.H), 0, 0);
     $("code-img").src = canvas.toDataURL("image/png");
     currentFile = null;
-    canvas.toBlob((blob) => { if (blob) currentFile = new File([blob], fileName(), { type: "image/png" }); }, "image/png");
+    const no = ++makeNo;
+    canvas.toBlob((blob) => { if (blob && no === makeNo) currentFile = new File([blob], fileName(), { type: "image/png" }); }, "image/png");
   }
   let timer = 0;
   const schedule = () => { clearTimeout(timer); timer = setTimeout(render, 120); };
